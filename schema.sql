@@ -57,3 +57,11 @@ INSERT IGNORE INTO payment_settings(id) VALUES(1);
 CREATE TABLE IF NOT EXISTS notification_templates (
  template_key VARCHAR(32) PRIMARY KEY, body VARCHAR(1200) NOT NULL, updated_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS hotel_settings (
+ id TINYINT UNSIGNED PRIMARY KEY, hotel_name VARCHAR(100) NOT NULL DEFAULT 'Hotel Taman Suci',
+ location_label VARCHAR(100) NOT NULL DEFAULT 'Denpasar, Bali', address VARCHAR(255) NOT NULL DEFAULT 'Jl. Imam Bonjol No. 45, Denpasar, Bali, Indonesia',
+ phone VARCHAR(40) NOT NULL DEFAULT '+62 361 484445', email VARCHAR(254) NOT NULL DEFAULT 'reservation@tamansuci.com',
+ accent CHAR(7) NOT NULL DEFAULT '#e9b968', logo_url VARCHAR(500) NOT NULL DEFAULT '', updated_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT IGNORE INTO hotel_settings(id) VALUES(1);
