@@ -16,7 +16,10 @@ try{
  // Each CREATE TEMPORARY TABLE LIKE copies structure without foreign keys or rows.
  // Same-name temporary tables shadow permanent tables for this connection only.
  foreach(['room_types','bookings','vouchers','audit_log'] as $table){
-   $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$table`");
+   $copy="qa_copy_".$table;
+   $db->exec("CREATE TEMPORARY TABLE `$copy` LIKE `$table`");
+   $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$copy`");
+   $db->exec("DROP TEMPORARY TABLE `$copy`");
  }
  query($db,'INSERT INTO room_types(id,name,stock,max_guests,nightly,weekly,monthly,quarterly,annual,longstay_approved) VALUES(?,?,?,?,?,?,?,?,?,?)',['qa-room','QA room',1,2,1500000,7350000,22500000,60750000,191625000,0]);
  query($db,'INSERT INTO vouchers(code,percent,active) VALUES(?,?,?)',['QA10',10,1]);
