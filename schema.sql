@@ -53,3 +53,7 @@ CREATE TABLE IF NOT EXISTS payment_settings (
  updated_by BIGINT UNSIGNED NULL, updated_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT IGNORE INTO payment_settings(id) VALUES(1);
+
+CREATE TABLE IF NOT EXISTS notification_templates (
+ template_key VARCHAR(32) PRIMARY KEY, body VARCHAR(1200) NOT NULL, updated_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

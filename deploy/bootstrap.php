@@ -20,6 +20,7 @@ try{
   // Non-destructive additive migration; never overwrite existing settings.
   $db->exec("CREATE TABLE IF NOT EXISTS payment_settings (\n id TINYINT UNSIGNED PRIMARY KEY, provider VARCHAR(32) NOT NULL DEFAULT 'indopay',\n merchant_reference VARCHAR(120) NOT NULL DEFAULT '', requested_channels VARCHAR(120) NOT NULL DEFAULT '',\n updated_by BIGINT UNSIGNED NULL, updated_at DATETIME NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $db->exec('INSERT IGNORE INTO payment_settings(id) VALUES(1)');
+  $db->exec("CREATE TABLE IF NOT EXISTS notification_templates (\n template_key VARCHAR(32) PRIMARY KEY, body VARCHAR(1200) NOT NULL, updated_at DATETIME NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   // Create only the initial owner; never reset an existing owner on restart.
   if(!(int)query($db,'SELECT COUNT(*) FROM admins')->fetchColumn())query($db,'INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($pass,PASSWORD_DEFAULT),'owner']);
  }finally{query($db,"SELECT RELEASE_LOCK('hotel_schema_init_v41')");}

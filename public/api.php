@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/../app/database.php';
 require_once __DIR__.'/../app/payment-settings.php';
+require_once __DIR__.'/../app/invoice.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 session_set_cookie_params(['httponly'=>true,'secure'=>PHP_SAPI!=='cli-server','samesite'=>'Strict','path'=>'/']);session_start();
 function out(array $data,int $status=200): never {http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
@@ -10,7 +11,7 @@ function owner(): int {$id=requireAdmin();if($_SESSION['role']!=='owner')out(['e
 function csrf(): void {if(!hash_equals($_SESSION['csrf']??'!',$_SERVER['HTTP_X_CSRF_TOKEN']??''))out(['error'=>'CSRF tidak valid.'],403);}
 try {
  $action=$_GET['action']??'rooms';$method=$_SERVER['REQUEST_METHOD'];
- $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
+ $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
  if(!in_array($action,$postActions,true)&&$method!=='GET')out(['error'=>'GET diperlukan.'],405);
  $in=[];if($method==='POST'){if(!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json'))out(['error'=>'JSON diperlukan.'],415);$raw=file_get_contents('php://input',false,null,0,32769);if(strlen($raw)>32768)out(['error'=>'Request terlalu besar.'],413);$in=json_decode($raw,true,32,JSON_THROW_ON_ERROR);if(!is_array($in))out(['error'=>'JSON tidak valid.'],400);}
  $db=db();
@@ -18,6 +19,10 @@ try {
  case 'rooms':out(['rooms'=>query($db,'SELECT id,name,stock,max_guests,nightly,weekly,monthly,quarterly,annual,longstay_approved FROM room_types WHERE active=1')->fetchAll()]);
  case 'availability':$a=(string)($_GET['checkin']??'');$b=(string)($_GET['checkout']??'');$n=stay($a,$b);$rooms=query($db,'SELECT * FROM room_types WHERE active=1')->fetchAll();foreach($rooms as &$r){$r['available']=max(0,(int)$r['stock']-occupied($db,$r['id'],$a,$b));$r['quote_only']=quoteOnly($r,$n);$r['price']=$r['quote_only']?null:roomPrice($r,$n);}unset($r);out(['nights'=>$n,'rooms'=>$rooms]);
  case 'offers':out(['offers'=>query($db,'SELECT * FROM offers WHERE visible=1 ORDER BY kind,id')->fetchAll()]);
+ case 'admin_invoice':requireAdmin();$r=invoiceRow($db,(string)($_GET['ref']??''));if(!$r)out(['error'=>'Reservasi tidak ditemukan.'],404);out(['invoice'=>$r]);
+ case 'guest_invoice':$r=invoiceRow($db,(string)($_GET['ref']??''),(string)($_SERVER['HTTP_X_BOOKING_TOKEN']??''));if(!$r)out(['error'=>'Reservasi tidak ditemukan.'],404);out(['invoice'=>$r]);
+ case 'admin_notifications':requireAdmin();out(['templates'=>notificationTemplates($db)]);
+ case 'admin_notification_save':$id=owner();csrf();saveNotificationTemplate($db,$id,$in);out(['ok'=>true,'templates'=>notificationTemplates($db)]);
  case 'admin_payment_settings':owner();out(['settings'=>paymentSettings($db)]);
  case 'admin_payment_save':$id=owner();csrf();savePaymentSettings($db,$id,$in);out(['ok'=>true,'settings'=>paymentSettings($db)]);
  case 'admin_offers':owner();out(['offers'=>query($db,'SELECT * FROM offers ORDER BY kind,id')->fetchAll()]);
