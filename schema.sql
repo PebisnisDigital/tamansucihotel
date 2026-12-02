@@ -46,3 +46,10 @@ INSERT IGNORE INTO offers (id,kind,name,nights,standard_price,deluxe_price,suite
 ('romantic','addon','Romantic dinner setup',0,750000,NULL,NULL,'per package',NULL,'',1),
 ('birthday','addon','Birthday surprise',0,500000,NULL,NULL,'on quotation',1500000,'',1),
 ('photo','addon','Bali photography session',0,1500000,NULL,NULL,'per session',NULL,'',1);
+
+CREATE TABLE IF NOT EXISTS payment_settings (
+ id TINYINT UNSIGNED PRIMARY KEY, provider VARCHAR(32) NOT NULL DEFAULT 'indopay',
+ merchant_reference VARCHAR(120) NOT NULL DEFAULT '', requested_channels VARCHAR(120) NOT NULL DEFAULT '',
+ updated_by BIGINT UNSIGNED NULL, updated_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT IGNORE INTO payment_settings(id) VALUES(1);
