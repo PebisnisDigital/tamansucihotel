@@ -4,6 +4,8 @@ declare(strict_types=1);
 // Never insert or delete real guest records.
 if(PHP_SAPI!=='cli')exit(1);
 require __DIR__.'/../app/database.php';
+require __DIR__.'/../app/management.php';
+require __DIR__.'/../app/room-operations.php';
 $db=db();$checks=0;
 function checkSmoke(bool $ok,string $name): void {global $checks;if(!$ok)throw new RuntimeException($name);$checks++;echo "PASS ".$name.PHP_EOL;}
 function rejects(callable $fn,string $name): void {try{$fn();}catch(DomainException|InvalidArgumentException $e){checkSmoke(true,$name);return;}throw new RuntimeException($name);}
@@ -15,7 +17,7 @@ try{
  checkSmoke((int)query($db,"SELECT COUNT(*) FROM admins WHERE active=1 AND role='owner'")->fetchColumn()>0,'owner exists');
  // Each CREATE TEMPORARY TABLE LIKE copies structure without foreign keys or rows.
  // Same-name temporary tables shadow permanent tables for this connection only.
- foreach(['room_types','bookings','vouchers','audit_log'] as $table){
+ foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media'] as $table){
    $copy="qa_copy_".$table;
    $db->exec("CREATE TEMPORARY TABLE `$copy` LIKE `$table`");
    $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$copy`");
@@ -39,6 +41,13 @@ try{
  adminUpdate($db,1,$booking['ref'],'confirm_manual_payment');
  $row=query($db,'SELECT status,payment FROM bookings WHERE ref=?',[$booking['ref']])->fetch();
  checkSmoke($row['status']==='confirmed'&&$row['payment']==='paid','manual payment confirmation');
+ $physical=createPhysicalRoom($db,1,['room_type_id'=>'qa-room','room_number'=>'QA101','floor_label'=>'QA']);
+ rejects(fn()=>createPhysicalRoom($db,1,['room_type_id'=>'qa-room','room_number'=>'QA102']),'physical count capped');
+ assignPhysicalRooms($db,1,['ref'=>$booking['ref'],'room_ids'=>[$physical]]);
+ checkSmoke((int)query($db,'SELECT COUNT(*) FROM room_assignments')->fetchColumn()===1,'physical assignment persisted');
+ checkSmoke(assignmentOptions($db,$booking['ref'])['rooms'][0]['selected'],'assignment visible');
+ saveProductPhoto($db,1,['kind'=>'room','id'=>'qa-room','photo_url'=>'https://example.invalid/room.webp']);
+ checkSmoke(query($db,'SELECT photo_url FROM product_media')->fetchColumn()==='https://example.invalid/room.webp','photo reference persisted');
  adminUpdate($db,1,$booking['ref'],'checkin');
  adminUpdate($db,1,$booking['ref'],'checkout');
  checkSmoke(query($db,'SELECT status FROM bookings WHERE ref=?',[$booking['ref']])->fetchColumn()==='checkedout','check-in and check-out');
@@ -49,7 +58,7 @@ try{
  query($db,'UPDATE bookings SET expires_at=DATE_SUB(NOW(),INTERVAL 1 SECOND) WHERE ref=?',[$third['ref']]);
  checkSmoke(occupied($db,'qa-room',$a,$b)===0,'expired hold releases stock');
  rejects(fn()=>adminUpdate($db,1,$third['ref'],'confirm_manual_payment'),'expired payment rejected');
- checkSmoke((int)query($db,'SELECT COUNT(*) FROM audit_log')->fetchColumn()===4,'admin audit events');
+ checkSmoke((int)query($db,'SELECT COUNT(*) FROM audit_log')->fetchColumn()===7,'admin audit events');
  echo "STAGING MYSQL SMOKE PASS ($checks checks)".PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,"STAGING MYSQL SMOKE FAILED: ".get_class($e)." ".$e->getMessage().PHP_EOL);exit(1);}
-finally{foreach(['audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}
+finally{foreach(['room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}

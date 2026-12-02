@@ -65,3 +65,15 @@ CREATE TABLE IF NOT EXISTS hotel_settings (
  accent CHAR(7) NOT NULL DEFAULT '#e9b968', logo_url VARCHAR(500) NOT NULL DEFAULT '', updated_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT IGNORE INTO hotel_settings(id) VALUES(1);
+
+CREATE TABLE IF NOT EXISTS product_media (
+ kind ENUM('room','offer') NOT NULL, product_id VARCHAR(32) NOT NULL, photo_url VARCHAR(1000) NOT NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY(kind,product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS physical_rooms (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, room_type_id VARCHAR(24) NOT NULL, room_number VARCHAR(30) NOT NULL UNIQUE, floor_label VARCHAR(30) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(room_type_id) REFERENCES room_types(id), INDEX(room_type_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS room_assignments (
+ booking_id BIGINT UNSIGNED NOT NULL, physical_room_id BIGINT UNSIGNED NOT NULL, assigned_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(booking_id,physical_room_id), INDEX(physical_room_id),
+ FOREIGN KEY(booking_id) REFERENCES bookings(id), FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
