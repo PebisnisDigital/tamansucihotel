@@ -1,0 +1,52 @@
+<?php
+declare(strict_types=1);
+// Staging only. Temporary tables are scoped to this single PDO connection.
+// Never insert or delete real guest records.
+if(PHP_SAPI!=='cli')exit(1);
+require __DIR__.'/../app/database.php';
+$db=db();$checks=0;
+function checkSmoke(bool $ok,string $name): void {global $checks;if(!$ok)throw new RuntimeException($name);$checks++;echo "PASS ".$name.PHP_EOL;}
+function rejects(callable $fn,string $name): void {try{$fn();}catch(DomainException|InvalidArgumentException $e){checkSmoke(true,$name);return;}throw new RuntimeException($name);}
+try{
+ checkSmoke((bool)query($db,'SELECT 1 FROM schema_versions WHERE version=?',['v4.1'])->fetchColumn(),'schema version');
+ $rooms=query($db,'SELECT * FROM room_types')->fetchAll();$ids=array_column($rooms,'id');
+ checkSmoke(!array_diff(['standard','double','twin','suite'],$ids),'room catalog');
+ checkSmoke((int)query($db,'SELECT COUNT(*) FROM offers')->fetchColumn()>=20,'offer catalog');
+ checkSmoke((int)query($db,"SELECT COUNT(*) FROM admins WHERE active=1 AND role='owner'")->fetchColumn()>0,'owner exists');
+ // Each CREATE TEMPORARY TABLE LIKE copies structure without foreign keys or rows.
+ // Same-name temporary tables shadow permanent tables for this connection only.
+ foreach(['room_types','bookings','vouchers','audit_log'] as $table){
+   $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$table`");
+ }
+ query($db,'INSERT INTO room_types(id,name,stock,max_guests,nightly,weekly,monthly,quarterly,annual,longstay_approved) VALUES(?,?,?,?,?,?,?,?,?,?)',['qa-room','QA room',1,2,1500000,7350000,22500000,60750000,191625000,0]);
+ query($db,'INSERT INTO vouchers(code,percent,active) VALUES(?,?,?)',['QA10',10,1]);
+ $today=new DateTimeImmutable('today',new DateTimeZone('Asia/Makassar'));
+ $a=$today->format('Y-m-d');$b=$today->modify('+2 days')->format('Y-m-d');
+ $in=['room'=>'qa-room','checkin'=>$a,'checkout'=>$b,'qty'=>1,'guests'=>2,'name'=>'QA Dummy','email'=>'qa@example.invalid','phone'=>'0000000000','voucher'=>'QA10'];
+ $q=getQuote($db,$in);checkSmoke($q['total']===2700000&&$q['discount']===300000,'two-night price and voucher');
+ rejects(fn()=>getQuote($db,array_replace($in,['guests'=>3])),'guest capacity');
+ rejects(fn()=>getQuote($db,array_replace($in,['checkout'=>$today->modify('+7 days')->format('Y-m-d')])),'unapproved long stay');
+ rejects(fn()=>createBooking($db,$in+['expected_total'=>1]),'reject tampered total');
+ $booking=createBooking($db,$in+['expected_total'=>$q['total']]);
+ checkSmoke($booking['status']==='pending'&&$booking['payment']==='unpaid','booking pending');
+ checkSmoke(occupied($db,'qa-room',$a,$b)===1,'inventory held');
+ rejects(fn()=>createBooking($db,$in+['expected_total'=>$q['total']]),'reject overlapping booking');
+ $row=query($db,'SELECT lookup_hash FROM bookings WHERE ref=?',[$booking['ref']])->fetch();
+ checkSmoke(hash_equals($row['lookup_hash'],hash('sha256',$booking['lookup_token'])),'private lookup token');
+ adminUpdate($db,1,$booking['ref'],'confirm_manual_payment');
+ $row=query($db,'SELECT status,payment FROM bookings WHERE ref=?',[$booking['ref']])->fetch();
+ checkSmoke($row['status']==='confirmed'&&$row['payment']==='paid','manual payment confirmation');
+ adminUpdate($db,1,$booking['ref'],'checkin');
+ adminUpdate($db,1,$booking['ref'],'checkout');
+ checkSmoke(query($db,'SELECT status FROM bookings WHERE ref=?',[$booking['ref']])->fetchColumn()==='checkedout','check-in and check-out');
+ $second=createBooking($db,$in+['expected_total'=>$q['total']]);
+ adminUpdate($db,1,$second['ref'],'cancel');
+ checkSmoke(occupied($db,'qa-room',$a,$b)===0,'cancellation releases stock');
+ $third=createBooking($db,$in+['expected_total'=>$q['total']]);
+ query($db,'UPDATE bookings SET expires_at=DATE_SUB(NOW(),INTERVAL 1 SECOND) WHERE ref=?',[$third['ref']]);
+ checkSmoke(occupied($db,'qa-room',$a,$b)===0,'expired hold releases stock');
+ rejects(fn()=>adminUpdate($db,1,$third['ref'],'confirm_manual_payment'),'expired payment rejected');
+ checkSmoke((int)query($db,'SELECT COUNT(*) FROM audit_log')->fetchColumn()===4,'admin audit events');
+ echo "STAGING MYSQL SMOKE PASS ($checks checks)".PHP_EOL;
+}catch(Throwable $e){fwrite(STDERR,"STAGING MYSQL SMOKE FAILED: ".get_class($e)." ".$e->getMessage().PHP_EOL);exit(1);}
+finally{foreach(['audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}
