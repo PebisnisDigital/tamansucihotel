@@ -1,0 +1,18 @@
+# Hotel Taman Suci — V4.1 Pricing & Packages
+Development only. Not production-ready. Do not use real guest data or upload publicly yet.
+
+## Setup for local development
+PHP 8.2+ with PDO MySQL; MySQL/InnoDB. Import schema.sql into a NEW database, or back up an existing V4 database and run migration-v4-to-v4.1.sql ONCE (not both). Migration intentionally sets tariff values to the PDF prices and resets long-stay approval to false; existing reservations and their totals are preserved. Keep app/config.php, schema, tests and README outside the public document root. Copy app/config.example.php to app/config.php and fill test DB credentials. Run `php tests/create-admin.php owner@example.com` and enter a password of at least 12 characters. From the project root: `php -S 127.0.0.1:8000 -t public`. Visit http://127.0.0.1:8000/ and /#admin. Production will require HTTPS and additional security checks.
+
+## Commercial data (PDF dated 2 December 2026)
+- Regular 1–6 nights at nightly rate; 7, 30 and 90 nights at the exact proposed package price, bookable only after owner approval per room type. Other durations >=7 nights are quotation-only, including annual 365 nights. This is an implementation decision because the PDF gives fixed package durations, not a rule for mixing durations. No automatic combinations or pro-rating. Annual prices are indicative only.
+- Standard is a new catalogue entry, stock 0 until hotel confirmation, no invented room photo. Deluxe Double/Twin share initial Deluxe tariffs, stock remains 15/27, Suite 3. Owner may update stock and all five rates. Existing capacity assumption of 2 guests per room remains provisional.
+- 5 all-in packages, priced per 2 guests per room, and 15 add-ons, including Birthday Surprise range. Owner can edit prices and catalogue visibility, not final service terms. All offers are concept quotation-only: no charge, no hold, no DB quote-request submission; enquiry opens hotel email composer. Benefit descriptions are based on the PDF. Long-stay benefits are proposed, not confirmed.
+- Owner approval of long-stay rates does not certify vendor costing, taxes, deposits, breakfast/occupancy, cancellation, or other policies; these must be validated prior to production. Voucher policy is inherited from V4 and requires hotel confirmation.
+- Public catalogue reads current rates/offers from the API. Admin edits are owner-only, with CSRF and audit log; booking validation and totals are computed on the server. The separate standalone HTML pricing preview is a mock only, edits reset on reload and booking/payment disabled.
+
+## Testing
+`php tests/domain-test.php` (19 checks), PHP lint and `node --check` on the inline JS passed. Browser test on the standalone preview verified four room cards, five holiday offers, 15 add-ons, owner edit of 90-night price and package price, and updated public display. It uses in-memory mock API, NOT MySQL. Previous V4 mock/integration test scripts did not match the new schema/contract; replaced domain tests and documented current checks. Run real DB migration and end-to-end tests, including owner/reception authorization, quote-only rejection, stock 0, price update, concurrent holds, pending expiry, existing-booking preservation, and offer visibility before deployment. PDO MySQL absent in current test runtime.
+
+## Remaining before launch
+Payment gateway sandbox, webhook, idempotency and late payment reconciliation; invoice and notifications; operational costing/approval and policies; rate limiting, security/privacy audit, real DB concurrency, backups, physical room allocation, OTA sync if required, installer and Hostinger deployment. Payment is still manual verification. No actual payment has been processed.
