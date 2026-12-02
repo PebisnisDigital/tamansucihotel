@@ -8,6 +8,7 @@ try{publicLang=localStorage.getItem('taman-suci-language')==='id'?'id':'en'}catc
 const publicTextCache=new WeakMap();
 function T(value,lang=publicLang){
  const s=String(value??'');
+ if(lang==='en'&&hotelEnToId.has(s))return s;
  const m=lang==='id'?hotelEnToId:hotelIdToEn;
  const direct=m.get(s);if(direct!==undefined)return direct;
  if(lang==='id'){
@@ -24,7 +25,16 @@ function T(value,lang=publicLang){
   if(/^Unpaid · valid for \d+ minutes$/.test(s))return s.replace('Unpaid · valid for ','Belum bayar · berlaku ').replace(' minutes',' menit');
   if(s.includes(' night(s) · ')&&/guest\(s\)$/.test(s))return s.replace(' night(s) · ',' malam · ').replace(' guest(s)',' tamu');
   if(/^\d+ nights ·/.test(s))return s.replace(' nights ·',' malam ·');
+  if(/^Voucher /.test(s))return s;
+  if(s.endsWith(' rooms.')&&s.includes(' · ')){const parts=s.split(' · ');if(parts.length===3)return T(parts[0],lang)+' · '+T(parts[1],lang)+' · '+parts[2].replace(' rooms.',' kamar.')}
  }
+ if(lang==='en'){
+  if(/ × \d+ kamar · \d+ malam · \d+ tamu$/.test(s))return s.replace(/ kamar · /,' room(s) · ').replace(' malam · ',' night(s) · ').replace(/ tamu$/,' guest(s)');
+  if(/^Diskon /.test(s))return s.replace(/^Diskon /,'Discount ');
+ }
+ if(lang==='id'&&/^(STANDARD ROOM|SUITE ROOM)$/.test(s))return T(s==='STANDARD ROOM'?'Standard Room':'Suite Room',lang).toUpperCase();
+ if(lang==='id'&&s.includes(' · ')&&/ · \d+ nights$/.test(s))return s.replace(/ nights$/,' malam');
+ if(lang==='en'&&s==='Check-in / Check-out')return s;
  return s;
 }
 function publicLocalize(root,lang=publicLang){
