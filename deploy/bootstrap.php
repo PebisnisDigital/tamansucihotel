@@ -35,6 +35,7 @@ try{
    }
    query($db,'INSERT INTO schema_versions(version) VALUES(?)',['v7.3']);
   }
+  $db->exec("CREATE TABLE IF NOT EXISTS cash_ledger (\n id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, entry_date DATE NOT NULL, direction ENUM('in','out') NOT NULL,\n category VARCHAR(32) NOT NULL, amount BIGINT UNSIGNED NOT NULL, method ENUM('cash','bank','qris','other','unspecified') NOT NULL DEFAULT 'unspecified',\n description VARCHAR(255) NOT NULL, booking_id BIGINT UNSIGNED NULL, source ENUM('manual','booking_payment','booking_refund','reversal') NOT NULL,\n request_key CHAR(32) NULL UNIQUE, reversal_of BIGINT UNSIGNED NULL UNIQUE, admin_id BIGINT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n UNIQUE KEY booking_event(booking_id,source), INDEX(entry_date,id),\n FOREIGN KEY(booking_id) REFERENCES bookings(id), FOREIGN KEY(admin_id) REFERENCES admins(id), FOREIGN KEY(reversal_of) REFERENCES cash_ledger(id)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   // Create only the initial owner; never reset an existing owner on restart.
   if(!(int)query($db,'SELECT COUNT(*) FROM admins')->fetchColumn())query($db,'INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($pass,PASSWORD_DEFAULT),'owner']);
  }finally{query($db,"SELECT RELEASE_LOCK('hotel_schema_init_v41')");}

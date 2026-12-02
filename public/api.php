@@ -20,7 +20,7 @@ function owner(): int {$id=requireAdmin();if($_SESSION['role']!=='owner')out(['e
 function csrf(): void {if(!hash_equals($_SESSION['csrf']??'!',$_SERVER['HTTP_X_CSRF_TOKEN']??''))out(['error'=>'CSRF tidak valid.'],403);}
 try {
  $action=$_GET['action']??'rooms';$method=$_SERVER['REQUEST_METHOD'];
- $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save','admin_hotel_save','admin_room_create','admin_offer_create','admin_photo_save','admin_physical_create','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release','admin_staff_create','admin_staff_update','admin_staff_reset','change_password'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
+ $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save','admin_hotel_save','admin_room_create','admin_offer_create','admin_photo_save','admin_physical_create','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release','admin_staff_create','admin_staff_update','admin_staff_reset','change_password','admin_cash_add','admin_cash_reverse'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
  if(!in_array($action,$postActions,true)&&$method!=='GET')out(['error'=>'GET diperlukan.'],405);
  $in=[];if($method==='POST'){if(!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json'))out(['error'=>'JSON diperlukan.'],415);$raw=file_get_contents('php://input',false,null,0,32769);if(strlen($raw)>32768)out(['error'=>'Request terlalu besar.'],413);$in=json_decode($raw,true,32,JSON_THROW_ON_ERROR);if(!is_array($in))out(['error'=>'JSON tidak valid.'],400);}
  $db=db();
@@ -31,6 +31,9 @@ try {
   if(!staffCan($_SESSION['role'],$action))out(['error'=>'Hak akses tidak mencukupi.'],403);
  }
  switch($action){
+ case 'admin_cash_report':requireAdmin();out(cashReport($db,(string)($_GET['from']??''),(string)($_GET['to']??'')));
+ case 'admin_cash_add':$id=requireAdmin();csrf();out(['id'=>addCashEntry($db,$id,$in)],201);
+ case 'admin_cash_reverse':$id=owner();csrf();out(['id'=>reverseCashEntry($db,$id,$in)],201);
  case 'admin_staff_list':owner();out(['staff'=>listStaff($db)]);
  case 'admin_activity':owner();out(['activity'=>activityList($db)]);
  case 'admin_staff_create':$id=owner();csrf();out(['id'=>createStaff($db,$id,$in)],201);
@@ -73,7 +76,7 @@ try {
  case 'admin_vouchers':owner();out(['vouchers'=>query($db,'SELECT * FROM vouchers ORDER BY code')->fetchAll()]);
  case 'admin_voucher_save':$id=owner();csrf();saveVoucherDb($db,$id,$in);out(['ok'=>true]);
  case 'admin_bookings':$admin=requireAdmin();if(!query($db,'SELECT id FROM admins WHERE id=? AND active=1',[$admin])->fetch())out(['error'=>'Akses ditolak.'],403);out(['bookings'=>query($db,"SELECT ref,room_id,checkin,checkout,qty,guests,guest_name,email,phone,total,subtotal,discount,voucher,IF(status='pending' AND expires_at<=NOW(),'expired',status) AS status,payment,created_at FROM bookings ORDER BY id ASC")->fetchAll()]);
- case 'admin_update':$admin=requireAdmin();csrf();$r=query($db,'SELECT role FROM admins WHERE id=? AND active=1',[$admin])->fetch();if(!$r)out(['error'=>'Akses ditolak.'],403);$act=(string)($in['event']??'');if(!staffCanEvent($r['role'],$act))out(['error'=>'Jabatan tidak berwenang melakukan tindakan ini.'],403);adminUpdate($db,$admin,(string)($in['ref']??''),$act);out(['ok'=>true]);
+ case 'admin_update':$admin=requireAdmin();csrf();$r=query($db,'SELECT role FROM admins WHERE id=? AND active=1',[$admin])->fetch();if(!$r)out(['error'=>'Akses ditolak.'],403);$act=(string)($in['event']??'');if(!staffCanEvent($r['role'],$act))out(['error'=>'Jabatan tidak berwenang melakukan tindakan ini.'],403);adminUpdate($db,$admin,(string)($in['ref']??''),$act,cashMethod($in['method']??'unspecified'));out(['ok'=>true]);
  default:out(['error'=>'Endpoint tidak ditemukan.'],404);
  }
 }catch(JsonException|InvalidArgumentException $e){out(['error'=>$e->getMessage()],400);}catch(DomainException $e){out(['error'=>$e->getMessage()],409);}catch(Throwable $e){error_log('Hotel API: '.get_class($e));out(['error'=>'Layanan belum tersedia.'],503);}

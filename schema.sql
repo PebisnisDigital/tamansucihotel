@@ -87,3 +87,12 @@ CREATE TABLE IF NOT EXISTS maintenance_blocks (
  kind ENUM('repair','renovation','out_of_order') NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, released_at DATETIME NULL,
  FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id), INDEX(physical_room_id,active,start_date,end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS cash_ledger (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, entry_date DATE NOT NULL, direction ENUM('in','out') NOT NULL,
+ category VARCHAR(32) NOT NULL, amount BIGINT UNSIGNED NOT NULL, method ENUM('cash','bank','qris','other','unspecified') NOT NULL DEFAULT 'unspecified',
+ description VARCHAR(255) NOT NULL, booking_id BIGINT UNSIGNED NULL, source ENUM('manual','booking_payment','booking_refund','reversal') NOT NULL,
+ request_key CHAR(32) NULL UNIQUE, reversal_of BIGINT UNSIGNED NULL UNIQUE, admin_id BIGINT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY booking_event(booking_id,source), INDEX(entry_date,id),
+ FOREIGN KEY(booking_id) REFERENCES bookings(id), FOREIGN KEY(admin_id) REFERENCES admins(id), FOREIGN KEY(reversal_of) REFERENCES cash_ledger(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

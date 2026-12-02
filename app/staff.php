@@ -4,7 +4,7 @@ function staffRoles(): array {return ['manager','reception','housekeeping','tech
 function staffCan(string $role,string $action): bool {
  if(in_array($action,['session','logout','change_password'],true))return in_array($role,['owner',...staffRoles()],true);
  if($role==='owner')return true;
- $map=['manager'=>['admin_rooms','admin_bookings','admin_book','admin_update','admin_invoice','admin_notifications','admin_maintenance_list','admin_physical_board','admin_assignment_options','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release'],'reception'=>['admin_rooms','admin_bookings','admin_book','admin_update','admin_invoice','admin_notifications','admin_maintenance_list','admin_physical_board','admin_assignment_options','admin_assign_rooms'],'housekeeping'=>['admin_rooms','admin_maintenance_list','admin_physical_board','admin_housekeeping_save'],'technician'=>['admin_rooms','admin_maintenance_list','admin_physical_board','admin_maintenance_create','admin_maintenance_release'],'accounting'=>['admin_rooms','admin_bookings','admin_update','admin_invoice','admin_notifications']];
+ $map=['manager'=>['admin_rooms','admin_bookings','admin_book','admin_update','admin_invoice','admin_notifications','admin_maintenance_list','admin_physical_board','admin_assignment_options','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release','admin_cash_report'],'reception'=>['admin_rooms','admin_bookings','admin_book','admin_update','admin_invoice','admin_notifications','admin_maintenance_list','admin_physical_board','admin_assignment_options','admin_assign_rooms'],'housekeeping'=>['admin_rooms','admin_maintenance_list','admin_physical_board','admin_housekeeping_save'],'technician'=>['admin_rooms','admin_maintenance_list','admin_physical_board','admin_maintenance_create','admin_maintenance_release'],'accounting'=>['admin_rooms','admin_bookings','admin_update','admin_invoice','admin_notifications','admin_cash_report','admin_cash_add']];
  return in_array($action,$map[$role]??[],true);
 }
 function staffCanEvent(string $role,string $event): bool {
@@ -12,7 +12,7 @@ function staffCanEvent(string $role,string $event): bool {
  return in_array($event,$map[$role]??[],true);
 }
 function staffTabs(string $role): array {
- $map=['owner'=>['dashboard','reservasi','kalender','physical','housekeeping','kamar','offers','transaksi','tamu','invoice','voucher','notifications','payment','pengaturan','staff','activity','account'],'manager'=>['dashboard','reservasi','kalender','physical','housekeeping','transaksi','tamu','invoice'],'reception'=>['dashboard','reservasi','kalender','physical','invoice','tamu'],'housekeeping'=>['housekeeping'],'technician'=>['housekeeping'],'accounting'=>['transaksi','invoice']];
+ $map=['owner'=>['dashboard','reservasi','kalender','physical','housekeeping','kamar','offers','transaksi','tamu','invoice','voucher','notifications','payment','pengaturan','staff','activity','account','finance'],'manager'=>['dashboard','reservasi','kalender','physical','housekeeping','transaksi','tamu','invoice','finance'],'reception'=>['dashboard','reservasi','kalender','physical','invoice','tamu'],'housekeeping'=>['housekeeping'],'technician'=>['housekeeping'],'accounting'=>['transaksi','invoice','finance']];
  return $role==='owner'?$map['owner']:[...($map[$role]??[]),'account'];
 }
 function validStaffPassword(mixed $p): string {

@@ -18,7 +18,7 @@ try{
  checkSmoke((int)query($db,"SELECT COUNT(*) FROM admins WHERE active=1 AND role='owner'")->fetchColumn()>0,'owner exists');
  // Each CREATE TEMPORARY TABLE LIKE copies structure without foreign keys or rows.
  // Same-name temporary tables shadow permanent tables for this connection only.
- foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media','housekeeping_status','maintenance_blocks'] as $table){
+ foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media','housekeeping_status','maintenance_blocks','cash_ledger'] as $table){
    $copy="qa_copy_".$table;
    $db->exec("CREATE TEMPORARY TABLE `$copy` LIKE `$table`");
    $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$copy`");
@@ -76,6 +76,15 @@ try{
  checkSmoke(staffCanEvent('accounting','confirm_manual_payment')&&!staffCanEvent('accounting','checkin'),'accounting scope');
  checkSmoke(!staffCan('manager','admin_staff_create')&&!staffCan('manager','admin_payment_save'),'manager restricted');
  checkSmoke((bool)query($db,'SELECT 1 FROM schema_versions WHERE version=?',['v7.3'])->fetchColumn(),'staff schema version');
+ checkSmoke((int)query($db,"SELECT amount FROM cash_ledger WHERE source='booking_payment'")->fetchColumn()===2700000,'payment creates ledger entry');
+ $cashBooking=createBooking($db,$in+['expected_total'=>$q['total']]);adminUpdate($db,1,$cashBooking['ref'],'confirm_manual_payment','bank');adminUpdate($db,1,$cashBooking['ref'],'cancel');adminUpdate($db,1,$cashBooking['ref'],'record_refund','bank');
+ checkSmoke((int)query($db,"SELECT amount FROM cash_ledger WHERE source='booking_refund'")->fetchColumn()===2700000,'refund creates separate cash out');
+ rejects(fn()=>adminUpdate($db,1,$cashBooking['ref'],'record_refund'),'duplicate refund blocked');
+ $manual=['entry_date'=>$a,'direction'=>'out','category'=>'utilities','amount'=>100000,'method'=>'bank','description'=>'QA electricity','request_key'=>str_repeat('a',32)];
+ $cashId=addCashEntry($db,1,$manual);rejects(fn()=>addCashEntry($db,1,$manual),'duplicate manual entry blocked');
+ reverseCashEntry($db,1,['id'=>$cashId,'reason'=>'QA correction']);rejects(fn()=>reverseCashEntry($db,1,['id'=>$cashId,'reason'=>'duplicate']),'duplicate correction blocked');
+ checkSmoke((int)query($db,"SELECT SUM(CASE WHEN direction='in' THEN CAST(amount AS SIGNED) ELSE -CAST(amount AS SIGNED) END) FROM cash_ledger")->fetchColumn()===2700000,'ledger net balance');
+ checkSmoke(staffCan('manager','admin_cash_report')&&!staffCan('manager','admin_cash_add')&&staffCan('accounting','admin_cash_add')&&!staffCan('accounting','admin_cash_reverse')&&!staffCan('reception','admin_cash_report'),'finance role restrictions');
  echo "STAGING MYSQL SMOKE PASS ($checks checks)".PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,"STAGING MYSQL SMOKE FAILED: ".get_class($e)." ".$e->getMessage().PHP_EOL);exit(1);}
-finally{foreach(['maintenance_blocks','housekeeping_status','room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}
+finally{foreach(['cash_ledger','maintenance_blocks','housekeeping_status','room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}

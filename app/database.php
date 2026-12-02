@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/domain.php';
 require_once __DIR__.'/housekeeping.php';
+require_once __DIR__.'/cash-ledger.php';
 function db(): PDO {
  static $db=null;if($db)return $db;
  $p=__DIR__.'/config.php';if(is_file($p)){$c=require $p;}else{$c=['host'=>getenv('DB_HOST'),'port'=>getenv('DB_PORT')?:'3306','database'=>getenv('DB_NAME'),'user'=>getenv('DB_USER'),'password'=>getenv('DB_PASSWORD')];foreach(['host','database','user','password'] as $key){if($c[$key]===false||$c[$key]==='')throw new RuntimeException('Database belum dikonfigurasi.');}}
@@ -32,8 +33,8 @@ function createBooking(PDO $db,array $in,?int $admin=null): array {
   if($admin!==null){$bid=(int)$db->lastInsertId();query($db,'INSERT INTO audit_log(admin_id,booking_id,event) VALUES(?,?,?)',[$admin,$bid,'manual_booking']);}return $m+['ref'=>$ref,'lookup_token'=>$token,'status'=>'pending','payment'=>'unpaid','hold_minutes'=>30];
  });
 }
-function adminUpdate(PDO $db,int $admin,string $ref,string $action): void {
- transaction($db,function()use($db,$admin,$ref,$action){
+function adminUpdate(PDO $db,int $admin,string $ref,string $action,string $method='unspecified'): void {
+ transaction($db,function()use($db,$admin,$ref,$action,$method){
   $r=query($db,'SELECT room_id FROM bookings WHERE ref=?',[$ref])->fetch();if(!$r)throw new InvalidArgumentException('Reservasi tidak ditemukan.');lockedRoom($db,$r['room_id']);
   $b=query($db,'SELECT *, expires_at>NOW() AS hold_valid FROM bookings WHERE ref=? FOR UPDATE',[$ref])->fetch();$s=$b['status'];$p=$b['payment'];
   switch($action){case 'confirm_manual_payment':if($s!=='pending'||!$b['hold_valid']||$p!=='unpaid')throw new DomainException('Hold sudah habis atau status tidak cocok. Buat reservasi baru.');$s='confirmed';$p='paid';break;
@@ -42,6 +43,7 @@ function adminUpdate(PDO $db,int $admin,string $ref,string $action): void {
    case 'cancel':if(!in_array($s,['pending','confirmed'],true))throw new DomainException('Pembatalan tidak valid.');$s='cancelled';break;
    case 'record_refund':if($s!=='cancelled'||$p!=='paid')throw new DomainException('Refund tidak valid.');$p='refunded';break;
    default:throw new InvalidArgumentException('Aksi tidak tersedia.');}
+  recordBookingCash($db,$admin,$b,$action,$method);
   query($db,'UPDATE bookings SET status=?,payment=? WHERE id=?',[$s,$p,$b['id']]);query($db,'INSERT INTO audit_log(admin_id,booking_id,event) VALUES(?,?,?)',[$admin,$b['id'],$action]);
  });
 }
