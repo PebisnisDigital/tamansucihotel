@@ -77,3 +77,13 @@ CREATE TABLE IF NOT EXISTS room_assignments (
  booking_id BIGINT UNSIGNED NOT NULL, physical_room_id BIGINT UNSIGNED NOT NULL, assigned_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(booking_id,physical_room_id), INDEX(physical_room_id),
  FOREIGN KEY(booking_id) REFERENCES bookings(id), FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS housekeeping_status (
+ physical_room_id BIGINT UNSIGNED PRIMARY KEY, status ENUM('inspection','ready','dirty','cleaning') NOT NULL DEFAULT 'inspection', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS maintenance_blocks (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, physical_room_id BIGINT UNSIGNED NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL, reason VARCHAR(255) NOT NULL,
+ kind ENUM('repair','renovation','out_of_order') NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, released_at DATETIME NULL,
+ FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id), INDEX(physical_room_id,active,start_date,end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

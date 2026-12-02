@@ -20,16 +20,16 @@ function createPhysicalRoom(PDO $db,int $admin,array $in): int {
 }
 function physicalRoomBoard(PDO $db,string $date): array {
  $d=DateTimeImmutable::createFromFormat('!Y-m-d',$date);if(!$d||$d->format('Y-m-d')!==$date)throw new InvalidArgumentException('Tanggal tidak valid.');
- $rooms=query($db,'SELECT p.id,p.room_type_id,p.room_number,p.floor_label FROM physical_rooms p ORDER BY p.floor_label,p.room_number')->fetchAll();
+ $rooms=query($db,'SELECT p.id,p.room_type_id,p.room_number,p.floor_label,COALESCE(h.status,\'inspection\') AS housekeeping FROM physical_rooms p LEFT JOIN housekeeping_status h ON h.physical_room_id=p.id ORDER BY p.floor_label,p.room_number')->fetchAll();
  $assignments=query($db,"SELECT a.physical_room_id,b.ref,b.room_id,b.guest_name,b.checkin,b.checkout,b.status FROM room_assignments a JOIN bookings b ON b.id=a.booking_id WHERE b.status IN ('confirmed','checkedin') AND b.checkin<=? AND (b.checkout>? OR (b.status='checkedin' AND b.checkout<=CURDATE() AND ?>=CURDATE()))",[$date,$date,$date])->fetchAll();
- return ['rooms'=>$rooms,'assignments'=>$assignments];
+ return ['rooms'=>$rooms,'assignments'=>$assignments,'blocks'=>maintenanceList($db)];
 }
 function assignmentOptions(PDO $db,string $ref): array {
  $b=query($db,'SELECT id,ref,room_id,qty,status,checkin,checkout FROM bookings WHERE ref=?',[$ref])->fetch();if(!$b)throw new InvalidArgumentException('Reservasi tidak ditemukan.');
  $rooms=query($db,'SELECT id,room_number,floor_label FROM physical_rooms WHERE room_type_id=? ORDER BY room_number',[$b['room_id']])->fetchAll();
  $chosen=array_map('intval',query($db,'SELECT physical_room_id FROM room_assignments WHERE booking_id=?',[$b['id']])->fetchAll(PDO::FETCH_COLUMN));
  $blocked=array_map('intval',query($db,"SELECT DISTINCT a.physical_room_id FROM room_assignments a JOIN bookings other ON other.id=a.booking_id WHERE other.room_id=? AND other.id<>? AND other.status IN ('confirmed','checkedin') AND ((other.checkin<? AND other.checkout>?) OR (other.status='checkedin' AND other.checkout<=CURDATE()))",[$b['room_id'],$b['id'],$b['checkout'],$b['checkin']])->fetchAll(PDO::FETCH_COLUMN));
- foreach($rooms as &$r){$r['selected']=in_array((int)$r['id'],$chosen,true);$r['blocked']=in_array((int)$r['id'],$blocked,true);}unset($r);
+ foreach($rooms as &$r){$r['selected']=in_array((int)$r['id'],$chosen,true);$r['blocked']=in_array((int)$r['id'],$blocked,true)||unitHasBlock($db,(int)$r['id'],$b['checkin'],$b['checkout']);}unset($r);
  return ['booking'=>$b,'rooms'=>$rooms];
 }
 function assignPhysicalRooms(PDO $db,int $admin,array $in): void {
@@ -43,7 +43,7 @@ function assignPhysicalRooms(PDO $db,int $admin,array $in): void {
   foreach($ids as $id){
    $p=query($db,'SELECT id FROM physical_rooms WHERE id=? AND room_type_id=?',[$id,$b['room_id']])->fetch();if(!$p)throw new InvalidArgumentException('Nomor kamar tidak sesuai tipe.');
    $taken=query($db,"SELECT 1 FROM room_assignments a JOIN bookings other ON other.id=a.booking_id WHERE a.physical_room_id=? AND other.id<>? AND other.status IN ('confirmed','checkedin') AND ((other.checkin<? AND other.checkout>?) OR (other.status='checkedin' AND other.checkout<=CURDATE())) LIMIT 1",[$id,$b['id'],$b['checkout'],$b['checkin']])->fetchColumn();
-   if($taken)throw new DomainException('Salah satu nomor kamar sudah terpakai. Muat ulang pilihan.');
+   if(unitHasBlock($db,$id,$b['checkin'],$b['checkout']))throw new DomainException('Nomor kamar dalam periode maintenance.');if($taken)throw new DomainException('Salah satu nomor kamar sudah terpakai. Muat ulang pilihan.');
   }
   query($db,'DELETE FROM room_assignments WHERE booking_id=?',[$b['id']]);foreach($ids as $id)query($db,'INSERT INTO room_assignments(booking_id,physical_room_id) VALUES(?,?)',[$b['id'],$id]);
   query($db,'INSERT INTO audit_log(admin_id,booking_id,event) VALUES(?,?,?)',[$admin,$b['id'],'physical_room_assignment']);

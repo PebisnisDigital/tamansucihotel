@@ -17,7 +17,7 @@ try{
  checkSmoke((int)query($db,"SELECT COUNT(*) FROM admins WHERE active=1 AND role='owner'")->fetchColumn()>0,'owner exists');
  // Each CREATE TEMPORARY TABLE LIKE copies structure without foreign keys or rows.
  // Same-name temporary tables shadow permanent tables for this connection only.
- foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media'] as $table){
+ foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media','housekeeping_status','maintenance_blocks'] as $table){
    $copy="qa_copy_".$table;
    $db->exec("CREATE TEMPORARY TABLE `$copy` LIKE `$table`");
    $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$copy`");
@@ -48,6 +48,9 @@ try{
  checkSmoke(assignmentOptions($db,$booking['ref'])['rooms'][0]['selected'],'assignment visible');
  saveProductPhoto($db,1,['kind'=>'room','id'=>'qa-room','photo_url'=>'https://example.invalid/room.webp']);
  checkSmoke(query($db,'SELECT photo_url FROM product_media')->fetchColumn()==='https://example.invalid/room.webp','photo reference persisted');
+ rejects(fn()=>adminUpdate($db,1,$booking['ref'],'checkin'),'uninspected room blocks check-in');
+ saveHousekeeping($db,1,['id'=>$physical,'status'=>'ready']);
+ rejects(fn()=>createMaintenance($db,1,['physical_room_id'=>$physical,'start_date'=>$a,'end_date'=>$b,'kind'=>'repair','reason'=>'QA conflict']),'assigned room maintenance rejected');
  adminUpdate($db,1,$booking['ref'],'checkin');
  adminUpdate($db,1,$booking['ref'],'checkout');
  checkSmoke(query($db,'SELECT status FROM bookings WHERE ref=?',[$booking['ref']])->fetchColumn()==='checkedout','check-in and check-out');
@@ -58,7 +61,14 @@ try{
  query($db,'UPDATE bookings SET expires_at=DATE_SUB(NOW(),INTERVAL 1 SECOND) WHERE ref=?',[$third['ref']]);
  checkSmoke(occupied($db,'qa-room',$a,$b)===0,'expired hold releases stock');
  rejects(fn()=>adminUpdate($db,1,$third['ref'],'confirm_manual_payment'),'expired payment rejected');
- checkSmoke((int)query($db,'SELECT COUNT(*) FROM audit_log')->fetchColumn()===7,'admin audit events');
+ checkSmoke((int)query($db,'SELECT COUNT(*) FROM audit_log')->fetchColumn()===8,'admin audit events');
+ checkSmoke(housekeepingState($db,$physical)==='dirty','checkout marks room dirty');
+ $block=createMaintenance($db,1,['physical_room_id'=>$physical,'start_date'=>$a,'end_date'=>$b,'kind'=>'repair','reason'=>'QA block']);
+ checkSmoke(occupied($db,'qa-room',$a,$b)===1,'maintenance consumes stock');
+ rejects(fn()=>getQuote($db,$in),'maintenance blocks quote');
+ rejects(fn()=>createBooking($db,$in+['expected_total'=>$q['total']]),'maintenance blocks reservation');
+ checkSmoke(occupied($db,'qa-room',$b,$today->modify('+3 days')->format('Y-m-d'))===0,'maintenance end date exclusive');
+ releaseMaintenance($db,1,['id'=>$block]);checkSmoke(occupied($db,'qa-room',$a,$b)===0,'release restores stock');
  echo "STAGING MYSQL SMOKE PASS ($checks checks)".PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,"STAGING MYSQL SMOKE FAILED: ".get_class($e)." ".$e->getMessage().PHP_EOL);exit(1);}
-finally{foreach(['room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}
+finally{foreach(['maintenance_blocks','housekeeping_status','room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}

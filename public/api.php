@@ -13,11 +13,15 @@ function owner(): int {$id=requireAdmin();if($_SESSION['role']!=='owner')out(['e
 function csrf(): void {if(!hash_equals($_SESSION['csrf']??'!',$_SERVER['HTTP_X_CSRF_TOKEN']??''))out(['error'=>'CSRF tidak valid.'],403);}
 try {
  $action=$_GET['action']??'rooms';$method=$_SERVER['REQUEST_METHOD'];
- $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save','admin_hotel_save','admin_room_create','admin_offer_create','admin_photo_save','admin_physical_create','admin_assign_rooms'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
+ $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save','admin_hotel_save','admin_room_create','admin_offer_create','admin_photo_save','admin_physical_create','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
  if(!in_array($action,$postActions,true)&&$method!=='GET')out(['error'=>'GET diperlukan.'],405);
  $in=[];if($method==='POST'){if(!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json'))out(['error'=>'JSON diperlukan.'],415);$raw=file_get_contents('php://input',false,null,0,32769);if(strlen($raw)>32768)out(['error'=>'Request terlalu besar.'],413);$in=json_decode($raw,true,32,JSON_THROW_ON_ERROR);if(!is_array($in))out(['error'=>'JSON tidak valid.'],400);}
  $db=db();
  switch($action){
+ case 'admin_maintenance_list':requireAdmin();out(['blocks'=>maintenanceList($db)]);
+ case 'admin_housekeeping_save':$id=requireAdmin();csrf();saveHousekeeping($db,$id,$in);out(['ok'=>true]);
+ case 'admin_maintenance_create':$id=owner();csrf();out(['id'=>createMaintenance($db,$id,$in)],201);
+ case 'admin_maintenance_release':$id=owner();csrf();releaseMaintenance($db,$id,$in);out(['ok'=>true]);
  case 'admin_photo_save':$id=owner();csrf();saveProductPhoto($db,$id,$in);out(['ok'=>true]);
  case 'admin_physical_create':$id=owner();csrf();out(['id'=>createPhysicalRoom($db,$id,$in)],201);
  case 'admin_physical_board':requireAdmin();out(physicalRoomBoard($db,(string)($_GET['date']??'')));

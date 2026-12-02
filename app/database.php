@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/domain.php';
+require_once __DIR__.'/housekeeping.php';
 function db(): PDO {
  static $db=null;if($db)return $db;
  $p=__DIR__.'/config.php';if(is_file($p)){$c=require $p;}else{$c=['host'=>getenv('DB_HOST'),'port'=>getenv('DB_PORT')?:'3306','database'=>getenv('DB_NAME'),'user'=>getenv('DB_USER'),'password'=>getenv('DB_PASSWORD')];foreach(['host','database','user','password'] as $key){if($c[$key]===false||$c[$key]==='')throw new RuntimeException('Database belum dikonfigurasi.');}}
@@ -9,7 +10,7 @@ function db(): PDO {
 }
 function query(PDO $db,string $sql,array $args=[]): PDOStatement {$s=$db->prepare($sql);$s->execute($args);return $s;}
 function occupied(PDO $db,string $id,string $a,string $b): int {
- $rows=query($db,"SELECT checkin,checkout,qty FROM bookings WHERE room_id=? AND checkin<? AND checkout>? AND (status IN ('confirmed','checkedin') OR (status='pending' AND expires_at>NOW()))",[$id,$b,$a])->fetchAll();return peakOccupancy($rows,$a,$b);
+ $rows=query($db,"SELECT checkin,checkout,qty FROM bookings WHERE room_id=? AND checkin<? AND checkout>? AND (status IN ('confirmed','checkedin') OR (status='pending' AND expires_at>NOW()))",[$id,$b,$a])->fetchAll();return peakOccupancy(array_merge($rows,maintenanceRows($db,$id,$a,$b)),$a,$b);
 }
 function lockedRoom(PDO $db,string $id): array {
  $r=query($db,'SELECT * FROM room_types WHERE id=? FOR UPDATE',[$id])->fetch();if(!$r)throw new InvalidArgumentException('Kamar tidak ditemukan.');return $r;
@@ -36,8 +37,8 @@ function adminUpdate(PDO $db,int $admin,string $ref,string $action): void {
   $r=query($db,'SELECT room_id FROM bookings WHERE ref=?',[$ref])->fetch();if(!$r)throw new InvalidArgumentException('Reservasi tidak ditemukan.');lockedRoom($db,$r['room_id']);
   $b=query($db,'SELECT *, expires_at>NOW() AS hold_valid FROM bookings WHERE ref=? FOR UPDATE',[$ref])->fetch();$s=$b['status'];$p=$b['payment'];
   switch($action){case 'confirm_manual_payment':if($s!=='pending'||!$b['hold_valid']||$p!=='unpaid')throw new DomainException('Hold sudah habis atau status tidak cocok. Buat reservasi baru.');$s='confirmed';$p='paid';break;
-   case 'checkin':$today=(new DateTimeImmutable('today',new DateTimeZone('Asia/Makassar')))->format('Y-m-d');if($s!=='confirmed'||$p!=='paid'||$today<$b['checkin']||$today>=$b['checkout'])throw new DomainException('Check-in tidak valid.');foreach(query($db,'SELECT physical_room_id FROM room_assignments WHERE booking_id=?',[$b['id']])->fetchAll(PDO::FETCH_COLUMN) as $unit){if(query($db,"SELECT 1 FROM room_assignments other JOIN bookings ob ON ob.id=other.booking_id WHERE other.physical_room_id=? AND other.booking_id<>? AND ob.status='checkedin' LIMIT 1",[$unit,$b['id']])->fetchColumn())throw new DomainException('Nomor kamar masih ditempati tamu lain.');}$s='checkedin';break;
-   case 'checkout':if($s!=='checkedin')throw new DomainException('Check-out tidak valid.');$s='checkedout';break;
+   case 'checkin':$today=(new DateTimeImmutable('today',new DateTimeZone('Asia/Makassar')))->format('Y-m-d');if($s!=='confirmed'||$p!=='paid'||$today<$b['checkin']||$today>=$b['checkout'])throw new DomainException('Check-in tidak valid.');foreach(query($db,'SELECT physical_room_id FROM room_assignments WHERE booking_id=?',[$b['id']])->fetchAll(PDO::FETCH_COLUMN) as $unit){if(housekeepingState($db,(int)$unit)!=='ready')throw new DomainException('Kamar belum ditandai siap oleh housekeeping.');if(unitHasBlock($db,(int)$unit,$today,$b['checkout']))throw new DomainException('Kamar dalam periode maintenance.');if(query($db,"SELECT 1 FROM room_assignments other JOIN bookings ob ON ob.id=other.booking_id WHERE other.physical_room_id=? AND other.booking_id<>? AND ob.status='checkedin' LIMIT 1",[$unit,$b['id']])->fetchColumn())throw new DomainException('Nomor kamar masih ditempati tamu lain.');}$s='checkedin';break;
+   case 'checkout':if($s!=='checkedin')throw new DomainException('Check-out tidak valid.');foreach(query($db,'SELECT physical_room_id FROM room_assignments WHERE booking_id=?',[$b['id']])->fetchAll(PDO::FETCH_COLUMN) as $unit)writeHousekeeping($db,(int)$unit,'dirty');$s='checkedout';break;
    case 'cancel':if(!in_array($s,['pending','confirmed'],true))throw new DomainException('Pembatalan tidak valid.');$s='cancelled';break;
    case 'record_refund':if($s!=='cancelled'||$p!=='paid')throw new DomainException('Refund tidak valid.');$p='refunded';break;
    default:throw new InvalidArgumentException('Aksi tidak tersedia.');}
@@ -57,7 +58,7 @@ function getQuote(PDO $db,array $in): array {
 }
 function saveRoomDb(PDO $db,int $admin,array $in): void {
  $id=(string)($in['id']??'');$vals=[];foreach(['stock','nightly','weekly','monthly','quarterly','annual'] as $key){$v=filter_var($in[$key]??null,FILTER_VALIDATE_INT);$min=$key==='stock'?0:1;$max=$key==='stock'?500:1000000000;if($v===false||$v<$min||$v>$max)throw new InvalidArgumentException('Tarif atau stok tidak valid.');$vals[]=$v;} $approved=$in['longstay_approved']??null;if(!is_bool($approved))throw new InvalidArgumentException('Status persetujuan tidak valid.');$vals[]=(int)$approved;
- transaction($db,function()use($db,$admin,$id,$vals){lockedRoom($db,$id);$d=(new DateTimeImmutable('today',new DateTimeZone('Asia/Makassar')))->format('Y-m-d');$rows=query($db,"SELECT checkin,checkout,qty FROM bookings WHERE room_id=? AND checkout>? AND (status IN ('confirmed','checkedin') OR (status='pending' AND expires_at>NOW()))",[$id,$d])->fetchAll();if($vals[0]<(int)query($db,'SELECT COUNT(*) FROM physical_rooms WHERE room_type_id=?',[$id])->fetchColumn())throw new DomainException('Stok tidak boleh di bawah jumlah nomor kamar terdaftar.');if($vals[0]<peakOccupancy($rows,$d,'9999-12-31'))throw new DomainException('Stok tidak boleh di bawah reservasi aktif.');query($db,'UPDATE room_types SET stock=?,nightly=?,weekly=?,monthly=?,quarterly=?,annual=?,longstay_approved=? WHERE id=?',[...$vals,$id]);query($db,'INSERT INTO audit_log(admin_id,event) VALUES(?,?)',[$admin,'room_update:'.$id]);});
+ transaction($db,function()use($db,$admin,$id,$vals){lockedRoom($db,$id);$d=(new DateTimeImmutable('today',new DateTimeZone('Asia/Makassar')))->format('Y-m-d');$rows=query($db,"SELECT checkin,checkout,qty FROM bookings WHERE room_id=? AND checkout>? AND (status IN ('confirmed','checkedin') OR (status='pending' AND expires_at>NOW()))",[$id,$d])->fetchAll();if($vals[0]<(int)query($db,'SELECT COUNT(*) FROM physical_rooms WHERE room_type_id=?',[$id])->fetchColumn())throw new DomainException('Stok tidak boleh di bawah jumlah nomor kamar terdaftar.');if($vals[0]<peakOccupancy(array_merge($rows,maintenanceRows($db,$id,$d,'9999-12-31')),$d,'9999-12-31'))throw new DomainException('Stok tidak boleh di bawah reservasi aktif.');query($db,'UPDATE room_types SET stock=?,nightly=?,weekly=?,monthly=?,quarterly=?,annual=?,longstay_approved=? WHERE id=?',[...$vals,$id]);query($db,'INSERT INTO audit_log(admin_id,event) VALUES(?,?)',[$admin,'room_update:'.$id]);});
 }
 function saveVoucherDb(PDO $db,int $admin,array $in): void {
  $code=strtoupper(trim((string)($in['code']??'')));$p=filter_var($in['percent']??null,FILTER_VALIDATE_INT);$active=$in['active']??null;if(!preg_match('/^[A-Z0-9_]{3,24}$/D',$code)||!$p||$p<1||$p>90||!is_bool($active))throw new InvalidArgumentException('Voucher tidak valid.');
