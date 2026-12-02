@@ -96,3 +96,11 @@ CREATE TABLE IF NOT EXISTS cash_ledger (
  UNIQUE KEY booking_event(booking_id,source), INDEX(entry_date,id),
  FOREIGN KEY(booking_id) REFERENCES bookings(id), FOREIGN KEY(admin_id) REFERENCES admins(id), FOREIGN KEY(reversal_of) REFERENCES cash_ledger(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS crm_preferences (
+ profile_key CHAR(64) PRIMARY KEY, vip BOOLEAN NOT NULL DEFAULT FALSE,
+ marketing_state ENUM('unknown','granted','withdrawn') NOT NULL DEFAULT 'unknown',
+ consent_evidence VARCHAR(255) NOT NULL DEFAULT '', consent_at DATETIME NULL,
+ consent_admin_id BIGINT UNSIGNED NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(consent_admin_id) REFERENCES admins(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

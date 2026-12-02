@@ -7,6 +7,7 @@ require __DIR__.'/../app/database.php';
 require __DIR__.'/../app/management.php';
 require __DIR__.'/../app/room-operations.php';
 require __DIR__.'/../app/staff.php';
+require __DIR__.'/../app/crm.php';
 $db=db();$checks=0;
 function checkSmoke(bool $ok,string $name): void {global $checks;if(!$ok)throw new RuntimeException($name);$checks++;echo "PASS ".$name.PHP_EOL;}
 function rejects(callable $fn,string $name): void {try{$fn();}catch(DomainException|InvalidArgumentException $e){checkSmoke(true,$name);return;}throw new RuntimeException($name);}
@@ -18,7 +19,7 @@ try{
  checkSmoke((int)query($db,"SELECT COUNT(*) FROM admins WHERE active=1 AND role='owner'")->fetchColumn()>0,'owner exists');
  // Each CREATE TEMPORARY TABLE LIKE copies structure without foreign keys or rows.
  // Same-name temporary tables shadow permanent tables for this connection only.
- foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media','housekeeping_status','maintenance_blocks','cash_ledger'] as $table){
+ foreach(['room_types','bookings','vouchers','audit_log','physical_rooms','room_assignments','product_media','housekeeping_status','maintenance_blocks','cash_ledger','crm_preferences'] as $table){
    $copy="qa_copy_".$table;
    $db->exec("CREATE TEMPORARY TABLE `$copy` LIKE `$table`");
    $db->exec("CREATE TEMPORARY TABLE `$table` LIKE `$copy`");
@@ -85,6 +86,14 @@ try{
  reverseCashEntry($db,1,['id'=>$cashId,'reason'=>'QA correction']);rejects(fn()=>reverseCashEntry($db,1,['id'=>$cashId,'reason'=>'duplicate']),'duplicate correction blocked');
  checkSmoke((int)query($db,"SELECT SUM(CASE WHEN direction='in' THEN CAST(amount AS SIGNED) ELSE -CAST(amount AS SIGNED) END) FROM cash_ledger")->fetchColumn()===2700000,'ledger net balance');
  checkSmoke(staffCan('manager','admin_cash_report')&&!staffCan('manager','admin_cash_add')&&staffCan('accounting','admin_cash_add')&&!staffCan('accounting','admin_cash_reverse')&&!staffCan('reception','admin_cash_report'),'finance role restrictions');
+ checkSmoke(crmKey('QA@example.invalid','081234567890')===crmKey('qa@example.invalid','+62 812 3456 7890'),'normalized contact pair');
+ checkSmoke(crmKey('other@example.invalid','081234567890')!==crmKey('qa@example.invalid','081234567890'),'different email not merged');
+ $profiles=crmProfiles($db);$profile=array_values($profiles)[0];$ck=$profile['key'];
+ checkSmoke($profile['stays']===1&&$profile['marketing_state']==='unknown','CRM history and default no consent');
+ crmSaveVip($db,1,['key'=>$ck,'vip'=>true]);checkSmoke(crmGet($db,$ck)['vip'],'VIP saved');
+ rejects(fn()=>crmDraft($db,1,['key'=>$ck,'message'=>'QA']),'unconsented marketing blocked');
+ crmGuestOptOut($db,['ref'=>$booking['ref']],$booking['lookup_token']);checkSmoke(crmGet($db,$ck)['marketing_state']==='withdrawn','guest token opt out');
+ checkSmoke(staffCan('manager','admin_crm_list')&&!staffCan('reception','admin_crm_list')&&!staffCan('housekeeping','admin_crm_list'),'CRM role restrictions');
  echo "STAGING MYSQL SMOKE PASS ($checks checks)".PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,"STAGING MYSQL SMOKE FAILED: ".get_class($e)." ".$e->getMessage().PHP_EOL);exit(1);}
-finally{foreach(['cash_ledger','maintenance_blocks','housekeeping_status','room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}
+finally{foreach(['crm_preferences','cash_ledger','maintenance_blocks','housekeeping_status','room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}
