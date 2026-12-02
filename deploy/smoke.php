@@ -6,6 +6,7 @@ if(PHP_SAPI!=='cli')exit(1);
 require __DIR__.'/../app/database.php';
 require __DIR__.'/../app/management.php';
 require __DIR__.'/../app/room-operations.php';
+require __DIR__.'/../app/staff.php';
 $db=db();$checks=0;
 function checkSmoke(bool $ok,string $name): void {global $checks;if(!$ok)throw new RuntimeException($name);$checks++;echo "PASS ".$name.PHP_EOL;}
 function rejects(callable $fn,string $name): void {try{$fn();}catch(DomainException|InvalidArgumentException $e){checkSmoke(true,$name);return;}throw new RuntimeException($name);}
@@ -69,6 +70,12 @@ try{
  rejects(fn()=>createBooking($db,$in+['expected_total'=>$q['total']]),'maintenance blocks reservation');
  checkSmoke(occupied($db,'qa-room',$b,$today->modify('+3 days')->format('Y-m-d'))===0,'maintenance end date exclusive');
  releaseMaintenance($db,1,['id'=>$block]);checkSmoke(occupied($db,'qa-room',$a,$b)===0,'release restores stock');
+ checkSmoke(!staffCan('housekeeping','admin_bookings'),'housekeeping cannot read guest bookings');
+ checkSmoke(!staffCan('reception','admin_room_save'),'reception cannot change rates');
+ checkSmoke(staffCan('technician','admin_maintenance_create')&&!staffCan('technician','admin_housekeeping_save'),'technician scope');
+ checkSmoke(staffCanEvent('accounting','confirm_manual_payment')&&!staffCanEvent('accounting','checkin'),'accounting scope');
+ checkSmoke(!staffCan('manager','admin_staff_create')&&!staffCan('manager','admin_payment_save'),'manager restricted');
+ checkSmoke((bool)query($db,'SELECT 1 FROM schema_versions WHERE version=?',['v7.3'])->fetchColumn(),'staff schema version');
  echo "STAGING MYSQL SMOKE PASS ($checks checks)".PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,"STAGING MYSQL SMOKE FAILED: ".get_class($e)." ".$e->getMessage().PHP_EOL);exit(1);}
 finally{foreach(['maintenance_blocks','housekeeping_status','room_assignments','physical_rooms','product_media','audit_log','vouchers','bookings','room_types'] as $table){try{$db->exec("DROP TEMPORARY TABLE IF EXISTS `$table`");}catch(Throwable $ignored){}}}

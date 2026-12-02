@@ -28,6 +28,13 @@ try{
   $db->exec("CREATE TABLE IF NOT EXISTS room_assignments (\n booking_id BIGINT UNSIGNED NOT NULL, physical_room_id BIGINT UNSIGNED NOT NULL, assigned_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(booking_id,physical_room_id), INDEX(physical_room_id),\n FOREIGN KEY(booking_id) REFERENCES bookings(id), FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $db->exec("CREATE TABLE IF NOT EXISTS housekeeping_status (\n physical_room_id BIGINT UNSIGNED PRIMARY KEY, status ENUM('inspection','ready','dirty','cleaning') NOT NULL DEFAULT 'inspection', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $db->exec("CREATE TABLE IF NOT EXISTS maintenance_blocks (\n id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, physical_room_id BIGINT UNSIGNED NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL, reason VARCHAR(255) NOT NULL,\n kind ENUM('repair','renovation','out_of_order') NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, released_at DATETIME NULL,\n FOREIGN KEY(physical_room_id) REFERENCES physical_rooms(id), INDEX(physical_room_id,active,start_date,end_date)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  if(!query($db,'SELECT 1 FROM schema_versions WHERE version=?',['v7.3'])->fetchColumn()){
+   $db->exec("ALTER TABLE admins MODIFY role ENUM('owner','reception','manager','housekeeping','technician','accounting') NOT NULL DEFAULT 'owner'");
+   foreach(['display_name'=>"VARCHAR(100) NOT NULL DEFAULT ''",'auth_version'=>'INT UNSIGNED NOT NULL DEFAULT 1','must_change_password'=>'BOOLEAN NOT NULL DEFAULT FALSE'] as $col=>$definition){
+    if(!query($db,"SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='admins' AND COLUMN_NAME=?",[$col])->fetchColumn())$db->exec("ALTER TABLE admins ADD COLUMN ".$col." ".$definition);
+   }
+   query($db,'INSERT INTO schema_versions(version) VALUES(?)',['v7.3']);
+  }
   // Create only the initial owner; never reset an existing owner on restart.
   if(!(int)query($db,'SELECT COUNT(*) FROM admins')->fetchColumn())query($db,'INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($pass,PASSWORD_DEFAULT),'owner']);
  }finally{query($db,"SELECT RELEASE_LOCK('hotel_schema_init_v41')");}
