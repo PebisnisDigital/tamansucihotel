@@ -11,4 +11,5 @@ printf '%s\n' "$PREVIEW_PASSWORD" | htpasswd -ciB /etc/apache2/hotel-preview.htp
 chown root:www-data /etc/apache2/hotel-preview.htpasswd
 chmod 640 /etc/apache2/hotel-preview.htpasswd
 php /var/www/hotel/deploy/bootstrap.php
+php /var/www/hotel/deploy/smoke.php
 exec apache2-foreground
