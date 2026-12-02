@@ -8,7 +8,7 @@ try{publicLang=localStorage.getItem('taman-suci-language')==='id'?'id':'en'}catc
 const publicTextCache=new WeakMap();
 function T(value,lang=publicLang){
  const s=String(value??'');
- if(lang==='en'&&hotelEnToId.has(s))return s;
+ if(lang==='en'&&(hotelEnToId.has(s)||s==='Check-in'||s==='Check-out'))return s;
  const m=lang==='id'?hotelEnToId:hotelIdToEn;
  const direct=m.get(s);if(direct!==undefined)return direct;
  if(lang==='id'){
