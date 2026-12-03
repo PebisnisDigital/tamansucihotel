@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS notification_templates (
 CREATE TABLE IF NOT EXISTS hotel_settings (
  id TINYINT UNSIGNED PRIMARY KEY, hotel_name VARCHAR(100) NOT NULL DEFAULT 'Hotel Taman Suci',
  location_label VARCHAR(100) NOT NULL DEFAULT 'Denpasar, Bali', address VARCHAR(255) NOT NULL DEFAULT 'Jl. Imam Bonjol No. 45, Denpasar, Bali, Indonesia',
- phone VARCHAR(40) NOT NULL DEFAULT '+62 361 484445', email VARCHAR(254) NOT NULL DEFAULT 'reservation@tamansuci.com',
+ phone VARCHAR(40) NOT NULL DEFAULT '0889-8607-3155', email VARCHAR(254) NOT NULL DEFAULT 'adm.tamansuci@gmail.com',
  accent CHAR(7) NOT NULL DEFAULT '#e9b968', logo_url VARCHAR(500) NOT NULL DEFAULT '', updated_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT IGNORE INTO hotel_settings(id) VALUES(1);
@@ -103,4 +103,8 @@ CREATE TABLE IF NOT EXISTS crm_preferences (
  consent_evidence VARCHAR(255) NOT NULL DEFAULT '', consent_at DATETIME NULL,
  consent_admin_id BIGINT UNSIGNED NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  FOREIGN KEY(consent_admin_id) REFERENCES admins(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS catalog_checkout (
+ product_kind ENUM('room','offer') NOT NULL, product_id VARCHAR(32) NOT NULL, variant VARCHAR(16) NOT NULL, checkout_url VARCHAR(2000) NOT NULL DEFAULT '', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY(product_kind,product_id,variant)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

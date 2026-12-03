@@ -7,6 +7,7 @@ require_once __DIR__.'/../app/management.php';
 require_once __DIR__.'/../app/room-operations.php';
 require_once __DIR__.'/../app/staff.php';
 require_once __DIR__.'/../app/crm.php';
+require_once __DIR__.'/../app/catalog.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 session_set_cookie_params(['httponly'=>true,'secure'=>PHP_SAPI!=='cli-server','samesite'=>'Strict','path'=>'/']);session_start();
 function out(array $data,int $status=200): never {http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
@@ -16,22 +17,28 @@ function requireAdmin(): int {
  if(!$a||(int)$a['auth_version']!==($_SESSION['auth_version']??0)){$_SESSION=[];session_destroy();out(['error'=>'Sesi berakhir. Silakan login kembali.'],401);}
  $_SESSION['role']=$a['role'];$_SESSION['must_change']=(bool)$a['must_change_password'];$_SESSION['email']=$a['email'];$_SESSION['display_name']=$a['display_name'];$_SESSION['last_seen']=time();return (int)$_SESSION['admin_id'];
 }
-function sessionInfo(): array {return ['csrf'=>$_SESSION['csrf'],'role'=>$_SESSION['role'],'must_change_password'=>$_SESSION['must_change']??false,'email'=>$_SESSION['email']??'','display_name'=>$_SESSION['display_name']??'','tabs'=>staffTabs($_SESSION['role'])];}
+function sessionInfo(): array {return ['csrf'=>$_SESSION['csrf'],'role'=>$_SESSION['role'],'must_change_password'=>$_SESSION['must_change']??false,'email'=>$_SESSION['email']??'','display_name'=>$_SESSION['display_name']??'','tabs'=>$_SESSION['role']==='owner'?['dashboard','kamar','offers','checkout','pengaturan','account']:['account']];}
 function owner(): int {$id=requireAdmin();if($_SESSION['role']!=='owner')out(['error'=>'Khusus owner.'],403);return $id;}
 function csrf(): void {if(!hash_equals($_SESSION['csrf']??'!',$_SERVER['HTTP_X_CSRF_TOKEN']??''))out(['error'=>'CSRF tidak valid.'],403);}
 try {
  $action=$_GET['action']??'rooms';$method=$_SERVER['REQUEST_METHOD'];
- $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save','admin_hotel_save','admin_room_create','admin_offer_create','admin_photo_save','admin_physical_create','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release','admin_staff_create','admin_staff_update','admin_staff_reset','change_password','admin_cash_add','admin_cash_reverse','admin_crm_vip','admin_crm_consent','admin_crm_draft','guest_marketing_optout'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
+ $postActions=['book','quote','login','logout','admin_update','admin_room_save','admin_voucher_save','admin_book','admin_offer_save','admin_payment_save','admin_notification_save','admin_hotel_save','admin_room_create','admin_offer_create','admin_photo_save','admin_physical_create','admin_assign_rooms','admin_housekeeping_save','admin_maintenance_create','admin_maintenance_release','admin_staff_create','admin_staff_update','admin_staff_reset','change_password','admin_cash_add','admin_cash_reverse','admin_crm_vip','admin_crm_consent','admin_crm_draft','guest_marketing_optout','admin_catalog_link_save'];if(in_array($action,$postActions,true)&&$method!=='POST')out(['error'=>'POST diperlukan.'],405);
  if(!in_array($action,$postActions,true)&&$method!=='GET')out(['error'=>'GET diperlukan.'],405);
  $in=[];if($method==='POST'){if(!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json'))out(['error'=>'JSON diperlukan.'],415);$raw=file_get_contents('php://input',false,null,0,32769);if(strlen($raw)>32768)out(['error'=>'Request terlalu besar.'],413);$in=json_decode($raw,true,32,JSON_THROW_ON_ERROR);if(!is_array($in))out(['error'=>'JSON tidak valid.'],400);}
  $db=db();
  if(!is_string($action))out(['error'=>'Endpoint tidak valid.'],400);
+ $allowed=['rooms','offers','hotel_settings','catalog_links','login','session','logout','change_password','admin_rooms','admin_room_save','admin_room_create','admin_offers','admin_offer_save','admin_offer_create','admin_photo_save','admin_hotel_save','admin_catalog_links','admin_catalog_link_save'];
+ if(!in_array($action,$allowed,true))out(['error'=>'Endpoint tidak tersedia pada versi katalog.'],404);
  if(str_starts_with($action,'admin_')||in_array($action,['session','logout','change_password'],true)){
   requireAdmin();
   if(($_SESSION['must_change']??false)&&!in_array($action,['session','logout','change_password'],true))out(['error'=>'Ganti password sementara terlebih dahulu.'],403);
+  if(str_starts_with($action,'admin_')&&$_SESSION['role']!=='owner')out(['error'=>'Khusus owner.'],403);
   if(!staffCan($_SESSION['role'],$action))out(['error'=>'Hak akses tidak mencukupi.'],403);
  }
  switch($action){
+ case 'catalog_links':out(['links'=>catalogLinks($db)]);
+ case 'admin_catalog_links':owner();out(['links'=>catalogLinks($db,true)]);
+ case 'admin_catalog_link_save':$id=owner();csrf();catalogSaveLink($db,$id,$in);out(['ok'=>true]);
  case 'admin_crm_list':requireAdmin();out(['profiles'=>crmList($db)]);
  case 'admin_crm_detail':requireAdmin();out(['profile'=>crmGet($db,(string)($_GET['key']??''))]);
  case 'admin_crm_vip':$id=requireAdmin();csrf();crmSaveVip($db,$id,$in);out(['ok'=>true]);
