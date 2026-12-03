@@ -42,8 +42,8 @@ body.admin-mode .app-bottom{display:none!important}
  body:not(.admin-mode){background:#fcfaf6;padding-bottom:calc(69px + env(safe-area-inset-bottom,0px))}
  body:not(.admin-mode) .wrap{width:calc(100% - 28px)}
  #staging-banner{font-size:11px!important;padding:5px 10px!important}
- .hero{min-height:0;border-radius:0 0 22px 22px;background-position:60% 50%;overflow:hidden}
- .hero .nav{min-height:66px;gap:7px;background:#fff;color:#0b263c;box-shadow:0 0 0 30px #fff}
+ .hero{min-height:0;border-radius:0 0 22px 22px;background-position:60% 50%;overflow:visible}
+ .hero .nav{min-height:66px;gap:7px;background:#fff;color:#0b263c;width:calc(100% + 28px);margin-left:-14px;padding:0 14px;position:relative;z-index:6}
  .hero .nav .brand{gap:8px}
  .hero .nav .brand strong{font:700 14px/1.15 system-ui,sans-serif;letter-spacing:.3px}
  .hero .nav .brand img{width:34px;height:46px}
@@ -52,7 +52,7 @@ body.admin-mode .app-bottom{display:none!important}
  .nav-right .language-picker{border-color:#d9d2c6;color:var(--navy);min-height:44px}
  .language-picker select{color:var(--navy);font-size:12px;max-width:94px;min-height:42px}
  .menu{color:var(--navy);min-width:44px;min-height:44px}
- .links{top:62px;color:white;max-height:70vh;overflow:auto}
+ .links{top:62px;color:white;max-height:70vh;overflow:auto;z-index:12;box-shadow:0 12px 24px #0003}
  .links a{padding:9px}
  .hero-content{padding:34px 0 30px;gap:0}
  .hero-text{max-width:100%}
@@ -104,3 +104,5 @@ body.admin-mode .app-bottom{display:none!important}
 }
 @media(max-width:350px){.hero .nav .brand strong{font-size:12px}.hero .nav .brand small{font-size:8px}.category-nav a{font-size:10px}.product-info{padding:8px}.product-info h3{font-size:13px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+@media(max-width:760px){.product-detail-body .detail-visual img{object-position:center}.app-bottom a:focus-visible,.category-nav a:focus-visible{outline-offset:-3px}.hero .nav .brand span{min-width:0}.hero .nav .brand strong{overflow-wrap:anywhere}}
