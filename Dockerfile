@@ -3,6 +3,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends apache2-utils i
 WORKDIR /var/www/hotel
 COPY . /var/www/hotel
 RUN sh deploy/crop-experiences.sh
+# Generate a small, broadly compatible social preview from the approved artwork.
+RUN convert public/og-thumbnail.png -auto-orient -background '#0b263c' -alpha remove -alpha off -resize 1200x630 -gravity center -extent 1200x630 -strip -sampling-factor 4:2:0 -quality 78 -define jpeg:extent=250KB public/og-thumbnail-v2.jpg && test -s public/og-thumbnail-v2.jpg
 COPY deploy/staging.conf /etc/apache2/sites-available/000-default.conf
 RUN sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf && chmod +x /var/www/hotel/deploy/start.sh
 EXPOSE 8080
