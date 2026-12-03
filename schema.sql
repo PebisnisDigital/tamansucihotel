@@ -108,3 +108,18 @@ CREATE TABLE IF NOT EXISTS crm_preferences (
 CREATE TABLE IF NOT EXISTS catalog_checkout (
  product_kind ENUM('room','offer') NOT NULL, product_id VARCHAR(32) NOT NULL, variant VARCHAR(16) NOT NULL, checkout_url VARCHAR(2000) NOT NULL DEFAULT '', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY(product_kind,product_id,variant)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO offers(id,kind,name,nights,standard_price,deluxe_price,suite_price,unit,price_max,description,visible) VALUES
+('ex-newyear','package','New Year Exclusive Package 2026–2027',2,9900000,9900000,9900000,'per 2 guests / room',NULL,'Celebrate the New Year in Bali with a special experience for you and your partner.',1),
+('ex-honeymoon','package','Exclusive Honeymoon Package',2,7900000,8900000,10900000,'per 2 guests / room',NULL,'Celebrate the beginning of your love story with a romantic, memorable honeymoon in Bali.',1),
+('ex-anniversary','package','Wedding Anniversary Exclusive',2,7500000,8500000,10500000,'per 2 guests / room',NULL,'Every year together is a story worth celebrating. Enjoy a special moment with romantic service and Bali experiences designed to create beautiful memories.',1),
+('ex-mini-self','addon','Mini Cooper · Self-drive',0,1500000,NULL,NULL,'per day',2500000,'Stylish city driving, perfect for couples, leisure trips, photography and lifestyle experiences.',1),
+('ex-mini-driver','addon','Mini Cooper · With driver',0,1800000,NULL,NULL,'per day',2800000,'Stylish city driving, perfect for couples, leisure trips, photography and lifestyle experiences.',1),
+('ex-alphard','addon','Toyota Alphard · With driver',0,2000000,NULL,NULL,'per day',3000000,'Premium family transportation, VIP airport transfers and business or executive travel.',1),
+('ex-porsche','addon','Porsche · Professional driver',0,7000000,NULL,NULL,'per day',12000000,'Luxury sports car experience for premium lifestyle, celebrations and exclusive Bali driving.',1),
+('ex-lambo','addon','Lamborghini · Professional driver',0,18000000,NULL,NULL,'per day',35000000,'Ultimate supercar experience for luxury celebrations, VIP lifestyle and special occasions.',1),
+('ex-bouquet','addon','Fresh flower bouquet',0,450000,NULL,NULL,'per package',NULL,'',1),
+('ex-romdecor','addon','Premium romantic room decoration',0,750000,NULL,NULL,'per package',NULL,'',1),
+('ex-breaksetup','addon','Special breakfast setup',0,500000,NULL,NULL,'per package',NULL,'',1),
+('ex-sunset','addon','Private sunset dinner',0,1250000,NULL,NULL,'per package',NULL,'',1),
+('ex-couplephoto','addon','Couple photography session',0,1500000,NULL,NULL,'per session',NULL,'',1);

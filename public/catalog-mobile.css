@@ -106,3 +106,38 @@ body.admin-mode .app-bottom{display:none!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 @media(max-width:760px){.product-detail-body .detail-visual img{object-position:center}.app-bottom a:focus-visible,.category-nav a:focus-visible{outline-offset:-3px}.hero .nav .brand span{min-width:0}.hero .nav .brand strong{overflow-wrap:anywhere}}
+
+/* Exclusive experiences: original promotional panels with corrected hotel branding. */
+.exclusive-intro{background:#0b263c;color:#fff;border-radius:18px;padding:28px;text-align:center;display:grid;justify-items:center;gap:7px}
+.exclusive-intro img{object-fit:contain;max-height:85px}
+.exclusive-brand{color:#e9b968;font-size:12px;font-weight:800;letter-spacing:2px}
+.exclusive-intro h2{color:#e9b968;font-size:clamp(24px,4vw,42px);margin:0;line-height:1.15}
+.exclusive-tag{font-weight:700;color:#e9b968}
+.exclusive-motto{font:italic 20px Georgia,serif}
+.exclusive-intro p{max-width:780px;margin:3px auto;line-height:1.6}
+.exclusive-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.exclusive-grid .product-photo{aspect-ratio:3/2}
+.exclusive-grid .product-photo img{object-fit:contain;background:#0b263c}
+.exclusive-services,.exclusive-why{margin-top:20px;padding:22px;background:white;border:1px solid var(--line);border-radius:14px}
+.exclusive-services h3,.exclusive-why h3{margin:0 0 8px;font-size:21px}
+.exclusive-service{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+.exclusive-service .textbtn{min-height:44px}
+.exclusive-note{font-size:12px;color:#526371;line-height:1.5;margin-top:10px}
+.exclusive-why ul,.experience-list{padding-left:20px;display:grid;gap:7px;margin:12px 0}
+.exclusive-why p{margin:10px 0;line-height:1.6}
+.exclusive-detail-sub{font:italic 19px Georgia,serif;color:#8b682f}
+.exclusive-duration{font-size:14px;font-weight:700}
+.detail-copy h3{margin:18px 0 8px;font-size:18px}.fleet-group{padding:12px;border:1px solid var(--line);border-radius:10px;margin:10px 0}
+.fleet-group h4{font-size:16px;margin:0 0 5px}
+.product-modal .detail-visual:has(img[src*="experience-"]){aspect-ratio:3/2;max-height:none}
+.product-modal .detail-visual img[src*="experience-"]{object-fit:contain;background:#0b263c}
+@media(max-width:1000px){.exclusive-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .exclusive-intro{padding:20px 14px;border-radius:14px}.exclusive-intro img{max-height:58px}.exclusive-intro h2{font-size:24px!important;color:#e9b968}.exclusive-intro p{font-size:13px}.exclusive-motto{font-size:17px!important}
+ .exclusive-grid{gap:10px}.exclusive-services,.exclusive-why{padding:15px}
+ .exclusive-service{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:13px}.exclusive-service .textbtn{grid-column:1/-1;justify-self:end}
+ body[data-catalog-view="exclusive"] main>section:not(#exclusive){display:none}
+ body[data-catalog-view="products"] main>section#exclusive{display:block}
+ body[data-catalog-view="home"] #exclusive .exclusive-services,body[data-catalog-view="home"] #exclusive .exclusive-why{display:none}
+ body[data-catalog-view="home"] #exclusive .exclusive-intro{padding:17px 12px}
+}

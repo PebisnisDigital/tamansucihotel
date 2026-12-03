@@ -42,6 +42,10 @@ try{
    query($db,'UPDATE hotel_settings SET phone=?,email=? WHERE id=1',['0889-8607-3155','adm.tamansuci@gmail.com']);
    query($db,'INSERT INTO schema_versions(version) VALUES(?)',['catalog-v1']);
   }
+  if(!query($db,'SELECT 1 FROM schema_versions WHERE version=?',['exclusive-v1'])->fetchColumn()){
+   require __DIR__.'/exclusive-seed.php';
+   query($db,'INSERT INTO schema_versions(version) VALUES(?)',['exclusive-v1']);
+  }
   // Create only the initial owner; never reset an existing owner on restart.
   if(!(int)query($db,'SELECT COUNT(*) FROM admins')->fetchColumn())query($db,'INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($pass,PASSWORD_DEFAULT),'owner']);
  }finally{query($db,"SELECT RELEASE_LOCK('hotel_schema_init_v41')");}

@@ -69,7 +69,7 @@ function saveVoucherDb(PDO $db,int $admin,array $in): void {
 
 function saveOffer(PDO $db,int $admin,array $in): void {
  $id=(string)($in['id']??''); $r=query($db,'SELECT * FROM offers WHERE id=?',[$id])->fetch();if(!$r)throw new InvalidArgumentException('Produk tidak ditemukan.');
- $keys=$r['kind']==='package'?['standard_price','deluxe_price','suite_price']:['standard_price'];$vals=[];foreach($keys as $k){$v=filter_var($in[$k]??null,FILTER_VALIDATE_INT);if($v===false||$v<1||$v>1000000000)throw new InvalidArgumentException('Harga tidak valid.');$vals[$k]=$v;}
+ $keys=$r['kind']==='package'?($id==='ex-newyear'?['deluxe_price']:['standard_price','deluxe_price','suite_price']):['standard_price'];$vals=[];foreach($keys as $k){$v=filter_var($in[$k]??null,FILTER_VALIDATE_INT);if($v===false||$v<1||$v>1000000000)throw new InvalidArgumentException('Harga tidak valid.');$vals[$k]=$v;}
  if($r['kind']==='addon'&&isset($in['price_max'])&&$in['price_max']!==''){$v=filter_var($in['price_max'],FILTER_VALIDATE_INT);if($v===false||$v<$vals['standard_price']||$v>1000000000)throw new InvalidArgumentException('Harga maksimum tidak valid.');$vals['price_max']=$v;} elseif($r['kind']==='addon'){$vals['price_max']=null;}
  $visible=$in['visible']??null;if(!is_bool($visible))throw new InvalidArgumentException('Status tidak valid.');$vals['visible']=(int)$visible;
  transaction($db,function()use($db,$admin,$id,$vals){query($db,'UPDATE offers SET '.implode(',',array_map(fn($k)=>$k.'=?',array_keys($vals))).' WHERE id=?',[...array_values($vals),$id]);query($db,'INSERT INTO audit_log(admin_id,event) VALUES(?,?)',[$admin,'offer_update:'.$id]);});

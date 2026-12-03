@@ -10,7 +10,7 @@ function catalogSaveLink(PDO $db,int $admin,array $in): void {
  transaction($db,function()use($db,$admin,$kind,$id,$variant,$url){
   $r=$kind==='room'?query($db,'SELECT id FROM room_types WHERE id=? FOR UPDATE',[$id])->fetch():query($db,'SELECT id,kind FROM offers WHERE id=? FOR UPDATE',[$id])->fetch();
   if(!$r)throw new InvalidArgumentException('Produk tidak ditemukan.');
-  $allowed=$kind==='room'?['1','7','30','90','365']:($r['kind']==='package'?['standard','deluxe','suite']:['default']);
+  $allowed=$kind==='room'?['1','7','30','90','365']:($r['kind']==='package'?($id==='ex-newyear'?['deluxe']:['standard','deluxe','suite']):['default']);
   if(!in_array($variant,$allowed,true))throw new InvalidArgumentException('Varian tidak valid.');
   query($db,'INSERT INTO catalog_checkout(product_kind,product_id,variant,checkout_url) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE checkout_url=VALUES(checkout_url)',[$kind,$id,$variant,$url]);
   query($db,'INSERT INTO audit_log(admin_id,event) VALUES(?,?)',[$admin,'catalog_link:'.$kind.':'.$id.':'.$variant]);
