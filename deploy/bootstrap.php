@@ -50,6 +50,13 @@ try{
    query($db,"UPDATE offers SET unit=? WHERE id IN ('ex-mini-self','ex-mini-driver','ex-alphard','ex-porsche','ex-lambo') AND unit=?",['per hour','per day']);
    query($db,'INSERT INTO schema_versions(version) VALUES(?)',['exclusive-fleet-hourly-v1']);
   }
+  // Apply the approved mixed-duration fleet pricelist exactly once.
+  if(!query($db,'SELECT 1 FROM schema_versions WHERE version=?',['exclusive-fleet-rates-v2'])->fetchColumn()){
+   foreach([["ex-mini-self",1500000,2500000,"per 2 hours"],["ex-mini-driver",1800000,2800000,"per 2 hours"],["ex-alphard",2000000,4000000,"per 12 hours"],["ex-porsche",7000000,12000000,"per 12 hours"],["ex-lambo",18000000,35000000,"per 2 hours"]] as $rate){
+    query($db,'UPDATE offers SET standard_price=?,price_max=?,unit=? WHERE id=?',[$rate[1],$rate[2],$rate[3],$rate[0]]);
+   }
+   query($db,'INSERT INTO schema_versions(version) VALUES(?)',['exclusive-fleet-rates-v2']);
+  }
   // Create only the initial owner; never reset an existing owner on restart.
   if(!(int)query($db,'SELECT COUNT(*) FROM admins')->fetchColumn())query($db,'INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($pass,PASSWORD_DEFAULT),'owner']);
  }finally{query($db,"SELECT RELEASE_LOCK('hotel_schema_init_v41')");}
