@@ -405,7 +405,7 @@ function openCatalogDetail(kind,id,variant){
 }
 function updateDetailChoice(v){
  const c=catalogDetailState?.choices.find(x=>x.v===v);if(!c)return;
- $('detail-price').textContent=(c.estimate?T('Estimated price')+' · ':'')+money(c.price)+(c.priceMax?' – '+money(c.priceMax):'');
+ $('detail-price').textContent=(c.estimate?T('Estimated price')+' · ':'')+money(c.price)+(c.priceMax?' – '+money(c.priceMax):'')+(c.rateUnit?' / '+T('hour'):'');
  $('detail-benefit').textContent=c.benefit?T(c.benefit):'';
  $('detail-checkout').innerHTML=catalogAction(c.kind,c.id,c.variant,c.name,true);publicLocalize($('detail-checkout'));
 }
@@ -428,14 +428,14 @@ function experienceExtra(d){
  return html+'<p class="exclusive-note">Terms & Conditions Apply. All packages are subject to availability and final confirmation.</p>'
 }
 function fleetDetail(){
- const choices=fleetIds.map(visibleOffer).filter(Boolean).map(o=>({v:o.id,label:o.name,price:o.standard_price,priceMax:o.price_max,kind:'offer',id:o.id,variant:'default',name:o.name,estimate:true}));
- const extra='<p class="exclusive-detail-sub">Drive Bali in Extraordinary Style</p><h3>Our premium fleet</h3>'+fleetGroups.map(g=>{let list=g.ids.map(visibleOffer).filter(Boolean);return list.length?'<div class="fleet-group"><h4>'+esc(g.name)+'</h4><p>'+esc(g.benefit)+'</p>'+experienceList(list.map(o=>T(o.name.split(' · ').at(-1))+' · '+money(o.standard_price)+(o.price_max?' – '+money(o.price_max):'')+' / '+T('day')))+(g.note?'<p>'+esc(g.note)+'</p>':'')+'</div>':''}).join('')+'<p class="exclusive-note">'+esc("Vehicle prices are initial estimates, not confirmed vehicle rates. Confirm model, year, duration, availability and rental requirements before booking.")+'</p><h3>Premium car services</h3>'+experienceList(["VIP Airport Transfer","Chauffeur Service","Full-Day Luxury Tour","Business & Executive Transportation","Honeymoon Luxury Car Experience","Wedding & Anniversary Car Rental","Private Luxury Island Tour"]);
+ const choices=fleetIds.map(visibleOffer).filter(Boolean).map(o=>({v:o.id,label:o.name,price:o.standard_price,priceMax:o.price_max,kind:'offer',id:o.id,variant:'default',name:o.name,estimate:true,rateUnit:'per hour'}));
+ const extra='<p class="exclusive-detail-sub">Drive Bali in Extraordinary Style</p><h3>Our premium fleet</h3>'+fleetGroups.map(g=>{let list=g.ids.map(visibleOffer).filter(Boolean);return list.length?'<div class="fleet-group"><h4>'+esc(g.name)+'</h4><p>'+esc(g.benefit)+'</p>'+experienceList(list.map(o=>T(o.name.split(' · ').at(-1))+' · '+money(o.standard_price)+(o.price_max?' – '+money(o.price_max):'')+' / '+T('hour')))+(g.note?'<p>'+esc(g.note)+'</p>':'')+'</div>':''}).join('')+'<p class="exclusive-note">'+esc("Vehicle prices are initial estimates, not confirmed vehicle rates. Confirm model, year, duration, availability and rental requirements before booking.")+'</p><h3>Premium car services</h3>'+experienceList(["VIP Airport Transfer","Chauffeur Service","Full-Day Luxury Tour","Business & Executive Transportation","Honeymoon Luxury Car Experience","Wedding & Anniversary Car Rental","Private Luxury Island Tour"]);
  return {name:"Taman Suci Premium & Luxury Car Rental",photo:fleetPhoto,art:'addon',description:"Explore Bali in premium and luxury vehicles for holidays, business, honeymoons, anniversaries, airport transfers and special occasions. Services are arranged through our premium vehicle rental partners.",extra,features:[],label:'Choose vehicle and service',choices,variant:''}
 }
 function renderExclusive(){
  let target=$('exclusive-grid');if(!target)return;
  let cards=Object.keys(experienceDetails).map(id=>{let o=visibleOffer(id),d=experienceDetails[id];if(!o)return '';let price=id==='ex-newyear'?o.deluxe_price:Math.min(Number(o.standard_price),Number(o.deluxe_price),Number(o.suite_price));return productCard('offer',id,o.name,o.photo_url||d.photo,price,'3 days 2 nights · 2 persons',id==='ex-newyear'?'deluxe':'standard','package',id!=='ex-newyear')});
- let fleet=fleetDetail();if(fleet.choices.length)cards.push(productCard('fleet','fleet',fleet.name,fleet.photo,Math.min(...fleet.choices.map(c=>Number(c.price))), 'Estimated price per day','default','addon',true));
+ let fleet=fleetDetail();if(fleet.choices.length)cards.push(productCard('fleet','fleet',fleet.name,fleet.photo,Math.min(...fleet.choices.map(c=>Number(c.price))), 'Estimated price per hour','default','addon',true));
  target.innerHTML=cards.join('');
  $('exclusive-service-list').innerHTML=exclusiveServiceIds.map(([id,label])=>{let o=visibleOffer(id);return o?'<div class="exclusive-service"><span>'+esc(label)+'</span><strong>'+money(o.standard_price)+'</strong><button class="textbtn" type="button" data-id="'+esc(id)+'" onclick="openCatalogDetail(\'offer\',this.dataset.id,\'default\')">'+esc(T('View details'))+'</button></div>':''}).join('');
  publicLocalize($('exclusive'));

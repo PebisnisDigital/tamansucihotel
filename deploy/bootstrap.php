@@ -46,6 +46,10 @@ try{
    require __DIR__.'/exclusive-seed.php';
    query($db,'INSERT INTO schema_versions(version) VALUES(?)',['exclusive-v1']);
   }
+  if(!query($db,'SELECT 1 FROM schema_versions WHERE version=?',['exclusive-fleet-hourly-v1'])->fetchColumn()){
+   query($db,"UPDATE offers SET unit=? WHERE id IN ('ex-mini-self','ex-mini-driver','ex-alphard','ex-porsche','ex-lambo') AND unit=?",['per hour','per day']);
+   query($db,'INSERT INTO schema_versions(version) VALUES(?)',['exclusive-fleet-hourly-v1']);
+  }
   // Create only the initial owner; never reset an existing owner on restart.
   if(!(int)query($db,'SELECT COUNT(*) FROM admins')->fetchColumn())query($db,'INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($pass,PASSWORD_DEFAULT),'owner']);
  }finally{query($db,"SELECT RELEASE_LOCK('hotel_schema_init_v41')");}
